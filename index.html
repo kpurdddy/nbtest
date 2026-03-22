@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Soccer Mamas: Physics Sandbox</title>
+    <style>
+        body { margin: 0; background: #1a1a1a; color: white; font-family: sans-serif; overflow: hidden; touch-action: none; }
+        .test-zone { height: 50vh; border-bottom: 2px solid #333; position: relative; overflow: hidden; }
+        .label { position: absolute; top: 10px; left: 10px; font-weight: bold; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+        
+        /* The Player Icon */
+        .player {
+            width: 40px; height: 40px; background: #00ff00; border-radius: 50%;
+            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px rgba(0,255,0,0.5); border: 2px solid white;
+            display: flex; align-items: center; justify-content: center; color: black; font-weight: bold;
+        }
+
+        /* Stamina Bar */
+        .stamina-container {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 4px;
+        }
+        .segment { width: 12px; height: 20px; background: #333; border-radius: 2px; transition: background 0.2s; }
+        .segment.active-low { background: #00ff00; box-shadow: 0 0 10px #00ff00; }
+        .segment.active-med { background: #ffcc00; box-shadow: 0 0 10px #ffcc00; }
+        .segment.active-high { background: #ff3300; box-shadow: 0 0 10px #ff3300; }
+        .gassed { animation: blink 0.5s infinite; }
+        
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+
+        .stats { position: absolute; top: 10px; right: 10px; text-align: right; font-family: monospace; font-size: 12px; }
+        .center-mark { 
+            width: 100px; height: 100px; border: 2px dashed #444; border-radius: 50%;
+            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="linearZone" class="test-zone">
+        <div class="label">Linear Flick (Sprint)</div>
+        <div class="stats">SWIPES: <span id="lCount">0</span><br>SPEED: <span id="lSpeed">1.0</span>x</div>
+        <div id="lPlayer" class="player">M</div>
+        <div id="lStamina" class="stamina-container"></div>
+    </div>
+
+    <div id="circularZone" class="test-zone">
+        <div class="label">Circular Spin (Atari Trackball)</div>
+        <div class="stats">RPM: <span id="cCount">0</span><br>SPEED: <span id="cSpeed">1.0</span>x</div>
+        <div class="center-mark"></div>
+        <div id="cPlayer" class="player">M</div>
+        <div id="cStamina" class="stamina-container"></div>
+    </div>
+
+<script>
+    const CONFIG = {
+        baseSpeed: 1,
+        friction: 0.97,
+        recoveryTime: 3000,
+        swipeThreshold: 30, // px
+        swipeTime: 250 // ms
+    };
+
+    function createSegments(container) {
+        for (let i = 0; i < 15; i++) {
+            const s = document.createElement('div');
+            s.className = 'segment';
+            container.appendChild(s);
+        }
+    }
+
+    class SprintEngine {
+        constructor(playerId, staminaId, countId, speedId) {
+            this.player = document.getElementById(playerId);
+            this.stamina = document.getElementById(staminaId);
+            this.countLabel = document.getElementById(countId);
+            this.speedLabel = document.getElementById(speedId);
+            this.swipeCount = 0;
+            this.currentSpeed = 0;
+            this.isGassed = false;
+            this.lastActionTime = Date.now();
+            
+            createSegments(this.stamina);
+            this.segments = this.stamina.getElementsByClassName('segment');
+        }
+
+        addSwipe() {
+            this.lastActionTime = Date.now();
+            if (this.swipeCount < 25) this.swipeCount++;
+            this.updatePhysics();
+        }
+
+        updatePhysics() {
+            let multiplier = 1.0;
+            let colorClass = 'active-low';
+
+            if (this.swipeCount >= 1 && this.swipeCount <= 3) {
+                multiplier = 2.0; colorClass = 'active-low';
+            } else if (this.swipeCount <= 6) {
+                multiplier = 1.6; colorClass = 'active-low';
+            } else if (this.swipeCount <= 9) {
+                multiplier = 1.2; colorClass = 'active-med';
+            } else if (this.swipeCount <= 14) {
+                multiplier = 1.0; colorClass = 'active-med';
+            } else {
+                multiplier = 0.8; colorClass = 'active-high';
+                this.isGassed = true;
+            }
+
+            this.currentSpeed = multiplier;
+            this.render();
+        }
+
+        render() {
+            this.countLabel.innerText = this.swipeCount;
+            this.speedLabel.innerText = this.currentSpeed.toFixed(1);
+            
+            for (let i = 0; i < 15; i++) {
+                this.segments[i].className = 'segment';
+                if (i < this.swipeCount) {
+                    let c = 'active-low';
+                    if (i >= 6) c = 'active-med';
+                    if (i >= 12) c = 'active-high';
+                    this.segments[i].classList.add(c);
+                    if (this.isGassed) this.segments[i].classList.add('gassed');
+                }
+            }
+            
+            // Visual feedback - shake if gassed
+            if (this.isGassed) {
+                this.player.style.transform = `translate(-50%, -50%) translate(${Math.random()*4-2}px, ${Math.random()*4-2}px)`;
+                this.player.style.borderColor = 'red';
+            } else {
+                this.player.style.transform = `translate(-50%, -50%)`;
+                this.player.style.borderColor = 'white';
+            }
+        }
+
+        loop() {
+            // Recovery logic
+            if (Date.now() - this.lastActionTime > CONFIG.recoveryTime && this.swipeCount > 0) {
+                this.swipeCount = 0;
+                this.isGassed = false;
+                this.updatePhysics();
+            }
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // Initialize Engines
+    const linear = new SprintEngine('lPlayer', 'lStamina', 'lCount', 'lSpeed');
+    const circular = new SprintEngine('cPlayer', 'cStamina', 'cCount', 'cSpeed');
+    linear.loop();
+    circular.loop();
+
+    // --- LINEAR INPUT HANDLING ---
+    let lTouchStart = { x: 0, y: 0, t: 0 };
+    document.getElementById('linearZone').addEventListener('touchstart', (e) => {
+        lTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    });
+
+    document.getElementById('linearZone').addEventListener('touchend', (e) => {
+        const deltaY = lTouchStart.y - e.changedTouches[0].clientY;
+        const deltaT = Date.now() - lTouchStart.t;
+        if (deltaY > CONFIG.swipeThreshold && deltaT < CONFIG.swipeTime) {
+            linear.addSwipe();
+        }
+    });
+
+    // --- CIRCULAR INPUT HANDLING ---
+    let lastAngle = null;
+    let totalRotation = 0;
+    const cZone = document.getElementById('circularZone');
+
+    cZone.addEventListener('touchmove', (e) => {
+        const rect = cZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const touchX = e.touches[0].clientX;
+        const touchY = e.touches[0].clientY;
+
+        const angle = Math.atan2(touchY - centerY, touchX - centerX);
+        
+        if (lastAngle !== null) {
+            let delta = angle - lastAngle;
+            if (delta > Math.PI) delta -= Math.PI * 2;
+            if (delta < -Math.PI) delta += Math.PI * 2;
+            
+            totalRotation += Math.abs(delta);
+            // Every full circle (2*PI) counts as a "swipe/rev"
+            if (totalRotation >= Math.PI * 2) {
+                circular.addSwipe();
+                totalRotation = 0;
+            }
+        }
+        lastAngle = angle;
+    });
+
+    cZone.addEventListener('touchend', () => { lastAngle = null; });
+
+</script>
+</body>
+</html>
