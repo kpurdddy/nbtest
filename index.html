@@ -2,205 +2,194 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Soccer Mamas: Physics Sandbox</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Soccer Mamas: Fullscreen Sandbox</title>
     <style>
-        body { margin: 0; background: #1a1a1a; color: white; font-family: sans-serif; overflow: hidden; touch-action: none; }
-        .test-zone { height: 50vh; border-bottom: 2px solid #333; position: relative; overflow: hidden; }
-        .label { position: absolute; top: 10px; left: 10px; font-weight: bold; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #111; color: white; font-family: sans-serif; overflow: hidden; touch-action: none; height: 100dvh; }
         
-        /* The Player Icon */
+        /* Layout */
+        .container { display: flex; flex-direction: column; height: 100%; }
+        .test-zone { flex: 1; border: 1px solid #333; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* Controls */
+        #fsBtn { position: absolute; top: 10px; right: 10px; z-index: 100; background: #444; color: white; border: none; padding: 10px; border-radius: 5px; font-size: 12px; }
+        
+        .label { position: absolute; top: 10px; left: 10px; font-size: 12px; color: #888; text-transform: uppercase; }
+        .stats { position: absolute; top: 30px; left: 10px; font-family: monospace; font-size: 14px; }
+        
+        /* Player & Bar */
         .player {
-            width: 40px; height: 40px; background: #00ff00; border-radius: 50%;
-            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-            box-shadow: 0 0 15px rgba(0,255,0,0.5); border: 2px solid white;
-            display: flex; align-items: center; justify-content: center; color: black; font-weight: bold;
+            width: 50px; height: 50px; background: #00ff00; border-radius: 50%;
+            border: 3px solid white; display: flex; align-items: center; justify-content: center;
+            color: black; font-weight: bold; font-size: 20px; transition: transform 0.05s;
+            box-shadow: 0 0 20px rgba(0,255,0,0.3);
         }
-
-        /* Stamina Bar */
-        .stamina-container {
-            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-            display: flex; gap: 4px;
-        }
-        .segment { width: 12px; height: 20px; background: #333; border-radius: 2px; transition: background 0.2s; }
-        .segment.active-low { background: #00ff00; box-shadow: 0 0 10px #00ff00; }
-        .segment.active-med { background: #ffcc00; box-shadow: 0 0 10px #ffcc00; }
-        .segment.active-high { background: #ff3300; box-shadow: 0 0 10px #ff3300; }
-        .gassed { animation: blink 0.5s infinite; }
         
-        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+        .stamina-bar { display: flex; gap: 3px; margin-top: 20px; }
+        .seg { width: 10px; height: 18px; background: #222; border-radius: 2px; }
+        
+        /* Tiers */
+        .tier-1 { background: #00ff00; box-shadow: 0 0 8px #00ff00; }
+        .tier-2 { background: #ffcc00; box-shadow: 0 0 8px #ffcc00; }
+        .tier-3 { background: #ff4400; box-shadow: 0 0 8px #ff4400; }
+        .gassed-anim { animation: blink 0.4s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
-        .stats { position: absolute; top: 10px; right: 10px; text-align: right; font-family: monospace; font-size: 12px; }
-        .center-mark { 
-            width: 100px; height: 100px; border: 2px dashed #444; border-radius: 50%;
-            position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-            pointer-events: none;
+        .trackball-guide { 
+            width: 120px; height: 120px; border: 2px dashed #444; border-radius: 50%;
+            position: absolute; pointer-events: none;
         }
     </style>
 </head>
 <body>
 
-    <div id="linearZone" class="test-zone">
-        <div class="label">Linear Flick (Sprint)</div>
-        <div class="stats">SWIPES: <span id="lCount">0</span><br>SPEED: <span id="lSpeed">1.0</span>x</div>
-        <div id="lPlayer" class="player">M</div>
-        <div id="lStamina" class="stamina-container"></div>
-    </div>
+    <button id="fsBtn">GO FULLSCREEN</button>
 
-    <div id="circularZone" class="test-zone">
-        <div class="label">Circular Spin (Atari Trackball)</div>
-        <div class="stats">RPM: <span id="cCount">0</span><br>SPEED: <span id="cSpeed">1.0</span>x</div>
-        <div class="center-mark"></div>
-        <div id="cPlayer" class="player">M</div>
-        <div id="cStamina" class="stamina-container"></div>
+    <div class="container">
+        <div id="linearZone" class="test-zone">
+            <div class="label">Linear Flick (Sprint)</div>
+            <div class="stats">SWIPES: <span id="lCount">0</span> | <span id="lSpeed">1.0</span>x</div>
+            <div id="lPlayer" class="player">M</div>
+            <div id="lBar" class="stamina-bar"></div>
+        </div>
+
+        <div id="circularZone" class="test-zone">
+            <div class="label">Circular Spin (Atari Trackball)</div>
+            <div class="stats">REVS: <span id="cCount">0</span> | <span id="cSpeed">1.0</span>x</div>
+            <div class="trackball-guide"></div>
+            <div id="cPlayer" class="player">M</div>
+            <div id="cBar" class="stamina-bar"></div>
+        </div>
     </div>
 
 <script>
-    const CONFIG = {
-        baseSpeed: 1,
-        friction: 0.97,
-        recoveryTime: 3000,
-        swipeThreshold: 30, // px
-        swipeTime: 250 // ms
-    };
-
-    function createSegments(container) {
-        for (let i = 0; i < 15; i++) {
-            const s = document.createElement('div');
-            s.className = 'segment';
-            container.appendChild(s);
+    // 1. Fullscreen Toggle
+    document.getElementById('fsBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(e => alert("Fullscreen blocked"));
+            document.getElementById('fsBtn').innerText = "EXIT";
+        } else {
+            document.exitFullscreen();
+            document.getElementById('fsBtn').innerText = "GO FULLSCREEN";
         }
-    }
+    });
 
-    class SprintEngine {
-        constructor(playerId, staminaId, countId, speedId) {
-            this.player = document.getElementById(playerId);
-            this.stamina = document.getElementById(staminaId);
-            this.countLabel = document.getElementById(countId);
-            this.speedLabel = document.getElementById(speedId);
+    const CONFIG = { recoveryTime: 3000, threshold: 30 };
+
+    class ZoneLogic {
+        constructor(playerId, barId, countId, speedId) {
             this.swipeCount = 0;
-            this.currentSpeed = 0;
-            this.isGassed = false;
-            this.lastActionTime = Date.now();
+            this.lastTime = Date.now();
+            this.player = document.getElementById(playerId);
+            this.bar = document.getElementById(barId);
+            this.countEl = document.getElementById(countId);
+            this.speedEl = document.getElementById(speedId);
             
-            createSegments(this.stamina);
-            this.segments = this.stamina.getElementsByClassName('segment');
-        }
-
-        addSwipe() {
-            this.lastActionTime = Date.now();
-            if (this.swipeCount < 25) this.swipeCount++;
-            this.updatePhysics();
-        }
-
-        updatePhysics() {
-            let multiplier = 1.0;
-            let colorClass = 'active-low';
-
-            if (this.swipeCount >= 1 && this.swipeCount <= 3) {
-                multiplier = 2.0; colorClass = 'active-low';
-            } else if (this.swipeCount <= 6) {
-                multiplier = 1.6; colorClass = 'active-low';
-            } else if (this.swipeCount <= 9) {
-                multiplier = 1.2; colorClass = 'active-med';
-            } else if (this.swipeCount <= 14) {
-                multiplier = 1.0; colorClass = 'active-med';
-            } else {
-                multiplier = 0.8; colorClass = 'active-high';
-                this.isGassed = true;
+            // Create 15 bars
+            for(let i=0; i<15; i++) {
+                let s = document.createElement('div');
+                s.className = 'seg';
+                this.bar.appendChild(s);
             }
-
-            this.currentSpeed = multiplier;
-            this.render();
+            this.segs = this.bar.getElementsByClassName('seg');
+            this.update();
         }
 
-        render() {
-            this.countLabel.innerText = this.swipeCount;
-            this.speedLabel.innerText = this.currentSpeed.toFixed(1);
-            
+        add() {
+            this.lastTime = Date.now();
+            if (this.swipeCount < 20) this.swipeCount++;
+            this.update();
+        }
+
+        update() {
+            let mult = 1.0;
+            if (this.swipeCount > 0 && this.swipeCount <= 3) mult = 2.0;
+            else if (this.swipeCount <= 6) mult = 1.6;
+            else if (this.swipeCount <= 9) mult = 1.2;
+            else if (this.swipeCount <= 14) mult = 1.0;
+            else if (this.swipeCount >= 15) mult = 0.8;
+
+            // Handle speed of 0 state
+            if (this.swipeCount === 0) mult = 1.0;
+
+            this.countEl.innerText = this.swipeCount;
+            this.speedEl.innerText = mult.toFixed(1);
+
+            // Update bar colors
             for (let i = 0; i < 15; i++) {
-                this.segments[i].className = 'segment';
+                this.segs[i].className = 'seg';
                 if (i < this.swipeCount) {
-                    let c = 'active-low';
-                    if (i >= 6) c = 'active-med';
-                    if (i >= 12) c = 'active-high';
-                    this.segments[i].classList.add(c);
-                    if (this.isGassed) this.segments[i].classList.add('gassed');
+                    if (i < 6) this.segs[i].classList.add('tier-1');
+                    else if (i < 12) this.segs[i].classList.add('tier-2');
+                    else this.segs[i].classList.add('tier-3');
+                    
+                    if (this.swipeCount >= 15) this.segs[i].classList.add('gassed-anim');
                 }
             }
-            
-            // Visual feedback - shake if gassed
-            if (this.isGassed) {
-                this.player.style.transform = `translate(-50%, -50%) translate(${Math.random()*4-2}px, ${Math.random()*4-2}px)`;
-                this.player.style.borderColor = 'red';
+
+            // Gassed effect
+            if (this.swipeCount >= 15) {
+                this.player.style.borderColor = "red";
+                this.player.style.transform = `translate(${Math.random()*4-2}px, ${Math.random()*4-2}px)`;
             } else {
-                this.player.style.transform = `translate(-50%, -50%)`;
-                this.player.style.borderColor = 'white';
+                this.player.style.borderColor = "white";
+                this.player.style.transform = "none";
             }
         }
 
-        loop() {
-            // Recovery logic
-            if (Date.now() - this.lastActionTime > CONFIG.recoveryTime && this.swipeCount > 0) {
+        tick() {
+            if (Date.now() - this.lastTime > CONFIG.recoveryTime && this.swipeCount > 0) {
                 this.swipeCount = 0;
-                this.isGassed = false;
-                this.updatePhysics();
+                this.update();
             }
-            requestAnimationFrame(() => this.loop());
+            requestAnimationFrame(() => this.tick());
         }
     }
 
-    // Initialize Engines
-    const linear = new SprintEngine('lPlayer', 'lStamina', 'lCount', 'lSpeed');
-    const circular = new SprintEngine('cPlayer', 'cStamina', 'cCount', 'cSpeed');
-    linear.loop();
-    circular.loop();
+    const linear = new ZoneLogic('lPlayer', 'lBar', 'lCount', 'lSpeed');
+    const circular = new ZoneLogic('cPlayer', 'cBar', 'cCount', 'cSpeed');
+    linear.tick(); circular.tick();
 
-    // --- LINEAR INPUT HANDLING ---
-    let lTouchStart = { x: 0, y: 0, t: 0 };
-    document.getElementById('linearZone').addEventListener('touchstart', (e) => {
-        lTouchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    // INPUT: LINEAR
+    let startY = 0;
+    document.getElementById('linearZone').addEventListener('touchstart', e => {
+        startY = e.touches[0].clientY;
+    }, {passive: false});
+
+    document.getElementById('linearZone').addEventListener('touchend', e => {
+        let dist = startY - e.changedTouches[0].clientY;
+        if (dist > CONFIG.threshold) linear.add();
     });
 
-    document.getElementById('linearZone').addEventListener('touchend', (e) => {
-        const deltaY = lTouchStart.y - e.changedTouches[0].clientY;
-        const deltaT = Date.now() - lTouchStart.t;
-        if (deltaY > CONFIG.swipeThreshold && deltaT < CONFIG.swipeTime) {
-            linear.addSwipe();
-        }
-    });
-
-    // --- CIRCULAR INPUT HANDLING ---
+    // INPUT: CIRCULAR
     let lastAngle = null;
-    let totalRotation = 0;
-    const cZone = document.getElementById('circularZone');
+    let totalRot = 0;
+    const circZone = document.getElementById('circularZone');
 
-    cZone.addEventListener('touchmove', (e) => {
-        const rect = cZone.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const touchX = e.touches[0].clientX;
-        const touchY = e.touches[0].clientY;
+    circZone.addEventListener('touchmove', e => {
+        e.preventDefault(); // STOP PAGE FROM SCROLLING
+        const rect = circZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const x = e.touches[0].clientX - cx;
+        const y = e.touches[0].clientY - cy;
+        const angle = Math.atan2(y, x);
 
-        const angle = Math.atan2(touchY - centerY, touchX - centerX);
-        
         if (lastAngle !== null) {
-            let delta = angle - lastAngle;
-            if (delta > Math.PI) delta -= Math.PI * 2;
-            if (delta < -Math.PI) delta += Math.PI * 2;
-            
-            totalRotation += Math.abs(delta);
-            // Every full circle (2*PI) counts as a "swipe/rev"
-            if (totalRotation >= Math.PI * 2) {
-                circular.addSwipe();
-                totalRotation = 0;
+            let diff = angle - lastAngle;
+            if (diff > Math.PI) diff -= Math.PI * 2;
+            if (diff < -Math.PI) diff += Math.PI * 2;
+            totalRot += Math.abs(diff);
+            if (totalRot >= Math.PI * 2) {
+                circular.add();
+                totalRot = 0;
             }
         }
         lastAngle = angle;
-    });
+    }, {passive: false});
 
-    cZone.addEventListener('touchend', () => { lastAngle = null; });
-
+    circZone.addEventListener('touchend', () => { lastAngle = null; });
 </script>
 </body>
 </html>
